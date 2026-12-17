@@ -1,4 +1,4 @@
-import { fitCanvas } from '~/composables/useCanvas'
+import { fitCanvas, createSprite } from '~/composables/useCanvas'
 
 /**
  * Стартовая сцена: поле травы и заходящее солнце.
@@ -9,9 +9,16 @@ import { fitCanvas } from '~/composables/useCanvas'
  * Всё, что движется, умножается на шаг времени: иначе на экране 120 Гц трава
  * качается, а солнце садится вдвое быстрее, чем на 60 Гц, а при просадке
  * кадров сцена уходит в слоумо.
+ *
+ * Горячий путь держится дешёвым, чтобы сцена ехала и на телефонах:
+ * солнце один раз нарисовано в холст памяти, и в кадре остаётся его
+ * drawImage; все травинки собираются в один контур с одной обводкой
+ * свечения — вместо сотни отдельных заливок с размытием тени, которые
+ * и съедали кадр на слабом железе.
  */
 
 const COLOR = 'rgb(235, 235, 235)'
+const COLOR_BACKGROUND = 'rgb(15, 15, 15)'
 
 // Солнце садится по дуге и у горизонта притормаживает.
 //
@@ -32,47 +39,189 @@ const SUN_SLOWDOWN_RATE = 0.00002
 const SUN_SPEED_SCALE = 2
 const SUN_RADIUS = 70
 const SUN_ORBIT_X = 400
-const SUN_ORBIT_Y = 300
-
-// Травинка
-const BLADE_WIDTH = 8
-const BLADE_MAX_HEIGHT = 180
-const BLADE_HEIGHT_SPREAD = 20
-const BLADE_SWAY_MAX = 10
-const BLADE_SWAY_SPEED = 0.025
-
-// Травинка: { x, height, sway, swayForward }, где swayForward — клонится ли вправо.
-// sway — вещественный: округление развело бы 108 травинок всего по десяти
-// стартовым фазам, и они качались бы заметными группами в унисон.
 
 /**
- * @param size объект вида { width, height } в CSS-пикселях
+ * Восход: солнце встаёт из-за горизонта — от нижней кромки травы — и
+ * заканчивает дугу в верхних 40% холста. Вертикаль задана долями высоты,
+ * поэтому при любой высоте холста восход начинается за травой и
+ * завершается в верхней части неба. Торможение у конца осталось прежним —
+ * через скорость, а не через геометрию.
+ */
+const SUN_RISE_START = -0.2
+const SUN_RISE_END = 0.8
+
+// Ход дуги: sin(-угла) монотонно растёт от -0.52 до 0.99 — по нему
+// нормируем прогресс восхода
+const SUN_SIN_START = Math.sin(-SUN_START_ANGLE)
+const SUN_SIN_END = Math.sin(-SUN_END_ANGLE)
+
+/**
+ * Свечение солнца. Размытие тени — самая дорогая операция сцены, поэтому
+ * солнце рисуется один раз в спрайт, и в кадре от него остаётся один
+ * drawImage. Запас по краям спрайта нужен под само свечение, иначе оно
+ * обрежется границей холста.
+ */
+const SUN_GLOW = 15
+
+// Травинка: высота поля задана долей высоты холста, а не пикселями —
+// на телефонах карточка во весь экран, и трава должна расти соразмерно.
+//
+// Профиль высоты: в центре поле остаётся привычным (до суб-текста), а к
+// краям поднимается до тайтла — чёрные поля по бокам заполняются травой.
+// Переход плавный (smoothstep), без ступеней.
+// Разброс высоты — доля от максимальной: раньше он был 20 px из 180.
+const BLADE_WIDTH = 8
+/** До этой ширины холста травинки рисуятся в 1.5 раза шире: на телефонах
+ * одинарная линия выглядит ниткой */
+const BLADE_SCALE_NARROW = 560
+const BLADE_SCALE_NARROW_VALUE = 1.5
+
+/**
+ * Густота поля: линейная линейка от эталонного минимума на 320px до
+ * эталонного максимума на 770px. Эти два числа — количество, которое
+ * давала старая формула шага на этих ширинах; наклонная линейка заменяет
+ * её, потому что сразу за 560px поле становилось заметно гуще, чем на
+ * телефонах. К линейке прибавляется случайные 1–3 травинки, чтобы две
+ * пересборки поля не совпадали в точности.
+ */
+const BLADE_COUNT_MIN_WIDTH = 320
+const BLADE_COUNT_MAX_WIDTH = 770
+const BLADE_COUNT_MIN = 54
+const BLADE_COUNT_MAX = 130
+/**
+ * Сдвиг основания — доля шага. Минимальная ширина травинки (12 * 0.75)
+ * заведомо больше «шаг + двойной джиттер», поэтому у основания соседние
+ * клинья всегда перекрываются и чёрных щелей между ними не остаётся.
+ */
+const BLADE_JITTER = 0.15
+const GRASS_CENTER_RATIO = 0.42
+const GRASS_EDGE_RATIO = 0.68
+const BLADE_HEIGHT_SPREAD = 0.11
+
+// Прорастание травы: при первом показе травинки растут из земли со своим
+// сдвигом, а не появляются разом
+const GROW_DELAY_MAX = 600
+const GROW_DURATION_MS = 700
+/** Когда прорастание закончится: солнце ждёт этот момент, чтобы встать */
+const GROW_TOTAL_MS = GROW_DELAY_MAX + GROW_DURATION_MS
+const BLADE_SWAY_MAX = 10
+// Скорость качания замедлена втрое: на прежней трава «дрожала» в ветру
+const BLADE_SWAY_SPEED = 0.025 / 3
+const BLADE_GLOW = 5
+
+// Боковой излом клинка: кончик сносится на lean * 2.5, контрольная точка
+// правой стороны — на lean * 1.2. Множители подобраны на стенде для всех
+// наклонов от -10 до +10: левая и правая кривые не пересекаются, верхушка
+// не ломается в чёрную дырку, и характерный изгиб старого клинка остаётся.
+const BLADE_TIP_BEND = 2.5
+const BLADE_BEND_CONTROL = 1.2
+
+// Травинка: { x, height, phase, width, delay }.
+// phase — фаза sine-качания: наклон = sin(phase) * BLADE_SWAY_MAX. Sine
+// вместо отскока от предела: в крайних точках наклон сам замедляется до
+// нуля и плавно начинает движение в другую сторону — тот же эффект,
+// что у тормозящего солнца, без рывка в точках разворота.
+// width — случайный множитель ширины травинки (от n до n), чтобы поле не
+// было из одинаковых клиньев.
+
+/**
+ * Солнце в холсте памяти: диск со свечением рисуется один раз при создании
+ * сцены. В кадре меняется только его положение, поэтому drawImage.
+ */
+function createSunSprite(ratio) {
+    const pad = SUN_GLOW * 2
+    const size = (SUN_RADIUS + pad) * 2
+    const sprite = createSprite(size, size, ratio)
+    const { context: sc } = sprite
+
+    sc.fillStyle = COLOR
+    sc.shadowColor = COLOR
+    sc.shadowBlur = SUN_GLOW
+
+    sc.beginPath()
+    sc.arc(size / 2, size / 2, SUN_RADIUS, 0, Math.PI * 2)
+    sc.fill()
+
+    return sprite
+}
+
+/**
+ * @param size    объект вида { width, height } в CSS-пикселях
+ * @param options edgeRatio — доля высоты холста, до какой поднимается трава
+ *                у краёв (до тайтла). Колонка контента фиксирована в пикселях,
+ *                а высота карточки на разных экранах разная, поэтому цель
+ *                замеряет компонент и передаёт сюда; без неё — запасная.
  * @returns объект с методом draw(step) или null, если холст не дал контекст
  */
-export function createGrassScene(canvas, size) {
-    const fitted = fitCanvas(canvas, size)
+export function createGrassScene(canvas, size, options = {}) {
+    const edgeRatio = Math.min(.8, Math.max(GRASS_CENTER_RATIO + .05, options.edgeRatio ?? GRASS_EDGE_RATIO))
+    // Холст лежит на чёрной карточке, так что альфа-канал ему не нужен:
+    // без него браузер не смешивает каждый кадр со страницей
+    const fitted = fitCanvas(canvas, size, { opaque: true })
     if (!fitted) return null
 
-    const { context } = fitted
+    const { context, ratio } = fitted
 
     // Ноль переезжает в левый нижний угол: трава растёт вверх, а не вниз
     context.translate(0, size.height)
     context.scale(1, -1)
-    context.fillStyle = COLOR
     context.shadowColor = COLOR
 
-    const bladeCount = Math.round(size.width / BLADE_WIDTH) + 20
-    const blades = Array.from({ length: bladeCount }, (_, index) => ({
-        x: index * (BLADE_WIDTH - 1) + Math.floor(Math.random() * 5) + BLADE_WIDTH - 20,
-        height: Math.random() * BLADE_HEIGHT_SPREAD + BLADE_MAX_HEIGHT - BLADE_HEIGHT_SPREAD,
-        sway: (Math.random() * 2 - 1) * BLADE_SWAY_MAX,
-        swayForward: Math.random() < .5,
-    }))
+    const bladeScale = size.width <= BLADE_SCALE_NARROW ? BLADE_SCALE_NARROW_VALUE : 1
+
+    const ramp = Math.min(1, Math.max(
+        0,
+        (size.width - BLADE_COUNT_MIN_WIDTH) / (BLADE_COUNT_MAX_WIDTH - BLADE_COUNT_MIN_WIDTH),
+    ))
+    const bladeCount = Math.round(
+        BLADE_COUNT_MIN + (BLADE_COUNT_MAX - BLADE_COUNT_MIN) * ramp + 1 + Math.random() * 2,
+    )
+    const bladeStep = size.width / bladeCount
+    const halfWidth = size.width / 2
+
+    /**
+     * Высота травинки по её координате: центр — обычный, края — до тайтла.
+     * smoothstep (t²(3−2t)) поднимает траву к краям без резкого сгиба
+     * посередине поля.
+     */
+    const heightAt = x => {
+        const t = Math.min(1, Math.abs(x - halfWidth) / halfWidth)
+        const rise = t * t * (3 - 2 * t)
+
+        return size.height * (GRASS_CENTER_RATIO + (edgeRatio - GRASS_CENTER_RATIO) * rise)
+    }
+
+    const blades = Array.from({ length: bladeCount }, (_, index) => {
+        // Ровный шаг плюс маленький джиттер: основание не разваливается на
+        // щели, но поле не выглядит расчёской
+        const x = index * bladeStep + (Math.random() - .5) * bladeStep * BLADE_JITTER
+
+        return {
+            x,
+            height: heightAt(x) * (1 - BLADE_HEIGHT_SPREAD * Math.random()),
+            phase: Math.random() * Math.PI * 2,
+            width: .75 + Math.random() * .5,
+            delay: Math.random() * GROW_DELAY_MAX,
+        }
+    })
+
+    // Прорастание проигрывается один раз за сборку сцены и только если
+    // компонент его попросил: при пересборке на resize трава не должна
+    // отрастать заново
+    const growing = Boolean(options.grow)
+    let growTime = growing ? 0 : Infinity
+
+    const sun = createSunSprite(ratio)
 
     let sunAngle = SUN_START_ANGLE
     let sunSpeed = SUN_START_SPEED
 
     function drawSun(step) {
+        // Солнце стартует из-под нижнего края карточки и ждёт, пока трава
+        // дорастёт: одновременно с газоном оно читалось как вторжение, а не
+        // как рассвет над полем
+        if (growing && growTime < GROW_TOTAL_MS) return
+
         const sunStep = step * SUN_SPEED_SCALE
 
         // Ниже нуля скорость опускать нельзя: шаг зависит от длины кадра и
@@ -81,58 +230,78 @@ export function createGrassScene(canvas, size) {
         if (sunAngle > SUN_SLOWDOWN_FROM) sunSpeed = Math.max(0, sunSpeed - SUN_SLOWDOWN_RATE * sunStep)
         if (sunAngle < SUN_END_ANGLE) sunAngle += Math.PI * sunSpeed * sunStep
 
-        context.beginPath()
-        context.arc(
-            size.width / 1.3 + SUN_ORBIT_X * Math.cos(-sunAngle),
-            size.height / 12 + SUN_ORBIT_Y * Math.sin(-sunAngle),
-            SUN_RADIUS, 0, Math.PI * 2,
+        // Ход дуги от 0 (ниже горизонта) до 1 (верх неба)
+        const progress = Math.min(
+            1, Math.max(0, (Math.sin(-sunAngle) - SUN_SIN_START) / (SUN_SIN_END - SUN_SIN_START)),
         )
-        context.shadowBlur = 15
-        context.fill()
+        const x = size.width / 1.3 + SUN_ORBIT_X * Math.cos(-sunAngle)
+        const y = size.height * (SUN_RISE_START + (SUN_RISE_END - SUN_RISE_START) * progress)
+
+        // Свечение уже в спрайте: тень на самом drawImage только удвоила бы её
+        context.shadowBlur = 0
+        context.drawImage(sun.canvas, x - sun.width / 2, y - sun.height / 2, sun.width, sun.height)
     }
 
-    function drawBlade(blade, step) {
-        blade.sway += (blade.swayForward ? BLADE_SWAY_SPEED : -BLADE_SWAY_SPEED) * step
+    /**
+     * Контур одной травинки. Травинки собираются в общий контур: обводка
+     * свечения одна на всё поле, а не на каждую травинку — размытие тени
+     * стоит дороже всего остального кадра вместе взятого.
+     */
+    function traceBlade(blade, step) {
+        blade.phase += BLADE_SWAY_SPEED * step
 
-        // Дойдя до предела наклона, травинка клонится в другую сторону.
-        // Предел проверяем после шага и подрезаем по нему: шаг зависит от
-        // длины кадра, и на длинном кадре травинка перескочила бы предел
-        // и застряла бы за ним, качаясь вокруг чужой точки.
-        if (blade.sway > BLADE_SWAY_MAX) {
-            blade.sway = BLADE_SWAY_MAX
-            blade.swayForward = false
-        } else if (blade.sway < -BLADE_SWAY_MAX) {
-            blade.sway = -BLADE_SWAY_MAX
-            blade.swayForward = true
+        const { x, height, phase, width, delay } = blade
+        const s = bladeScale * width
+
+        // Побег, ещё не доросший: высота по масштабу прорастания, и наклон
+        // не разбрасывает его в сторону, пока он не встать
+        let h = height
+        let lean = Math.sin(phase) * BLADE_SWAY_MAX
+        if (growing) {
+            const t = Math.min(1, Math.max(0, (growTime - delay) / GROW_DURATION_MS))
+            const ease = 1 - (1 - t) ** 3
+
+            h *= ease
+            lean *= ease
         }
 
-        const { x, height, sway } = blade
-
-        context.beginPath()
-        // moveTo здесь не обязателен — первая кривая и так открыла бы подпуть
-        // в своей первой контрольной точке, — но без него строка читается
-        // как опечатка
+        // Контур старый, с изломом: левая сторона уходит к кончику, который
+        // сносит в сторону наклона, правая возвращается к основанию. Сносы
+        // ограничены константами изломов — при них кривые не пересекаются.
         context.moveTo(x, 0)
         context.bezierCurveTo(
             x, 0,
-            x + 3, height / 1.2,
-            x + 6 - BLADE_WIDTH - sway * 5, height + (sway > 0 ? -sway : sway) * 2,
+            x + 3 * s, h / 1.2,
+            x + (6 - BLADE_WIDTH) * s - lean * BLADE_TIP_BEND, h + (lean > 0 ? -lean : lean) * 2,
         )
         context.bezierCurveTo(
-            x + 9 - sway * 2, height / 1.2 + sway / 3,
-            x + 12, height / 2 + sway,
-            x + 12, 0,
+            x + 9 * s - lean * BLADE_BEND_CONTROL, h / 1.2 + lean / 3,
+            x + 12 * s, h / 2 + lean,
+            x + 12 * s, 0,
         )
         context.closePath()
-        context.shadowBlur = 5
-        context.fill()
     }
 
     return {
         /** @param step доля кадра при 60 Гц: 1 — обычный кадр, 2 — вдвое более долгий */
         draw(step = 1) {
-            context.clearRect(0, 0, size.width, size.height)
-            for (const blade of blades) drawBlade(blade, step)
+            if (growTime !== Infinity) {
+                growTime += step * (1000 / 60)
+                if (growTime > GROW_TOTAL_MS) growTime = Infinity
+            }
+            // Холст без альфа-канала нечем «очистить» в цвет фона — заливаем сами
+            context.fillStyle = COLOR_BACKGROUND
+            context.fillRect(0, 0, size.width, size.height)
+
+            context.fillStyle = COLOR
+            context.beginPath()
+            for (const blade of blades) traceBlade(blade, step)
+            context.shadowBlur = BLADE_GLOW
+            context.fill()
+
+            // Следующим рисунком уже солнце: тень от поля травы ему не нужна
+            context.shadowBlur = 0
+
             drawSun(step)
         },
     }

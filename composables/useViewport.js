@@ -18,9 +18,3 @@ export function useMediaQuery(query) {
 
     return matches
 }
-
-/**
- * Экран шире телефонного. Порог совпадает с $bp-phone в assets/style/media.scss:
- * ниже него тяжёлые сцены на canvas не запускаются вовсе.
- */
-export const useIsDesktop = () => useMediaQuery('(min-width: 426px)')

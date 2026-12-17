@@ -151,36 +151,12 @@ $slogan-duration: 760ms;
         &__slogan-ghost { display: none; }
     }
 
+    // Сцена травы работает на любой ширине: горячий путь дешёвый, поэтому
+    // отдельной мобильной версии с картинкой больше нет
     &__background {
         canvas {
             width: 100%;
             height: 100%;
-        }
-
-        // На узких экранах сцена не запускается — прячем пустой холст
-        @include phone { display: none; }
-
-        // Трава для узких экранов — фоном, а не <img>: тег в разметке скачали бы
-        // все, включая широкие экраны, где он скрыт. Фон в media-запросе
-        // браузер не запрашивает, пока запрос не совпал.
-        &--mobile {
-            display: none;
-
-            @include phone {
-                display: block;
-                position: absolute;
-                z-index: 1;
-                bottom: 0;
-                left: 50%;
-
-                height: 50%;
-                width: 170%;
-
-                background: url('@/assets/img/grass.png') center bottom / contain no-repeat;
-                filter: drop-shadow(0 5px 5px color-white());
-                translate: -50% 0;
-                animation: moveGrass 10s infinite;
-            }
         }
     }
 }
@@ -278,8 +254,3 @@ $slogan-duration: 760ms;
     }
 }
 
-@keyframes moveGrass {
-    0%   { transform: skewX(7deg)  translate(-7px); }
-    50%  { transform: skewX(-7deg) translate(7px); }
-    100% { transform: skewX(7deg)  translate(-7px); }
-}

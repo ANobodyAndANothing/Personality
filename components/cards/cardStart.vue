@@ -31,16 +31,15 @@
         </div>
 
         <!--
-            Что показать, решает CSS, а не v-if: при рендере на сервере ширина
-            окна неизвестна, и любая ветка разошлась бы с гидрацией. Холст
-            на узких экранах не запускается, а трава лежит фоном в media-запросе
-            и на широких экранах не скачивается.
+            Сцена работает на любой ширине: горячий путь дешёвый (солнце —
+            спрайт, всё поле травы — один контур с одной обводкой), поэтому
+            отдельной «мобильной» версии с картинкой больше нет. Что показать,
+            решает CSS, а не v-if: при рендере на сервере ширина окна
+            неизвестна, и любая ветка разошлась бы с гидрацией.
         -->
         <div class="card__background card-start__background" aria-hidden="true">
             <canvas ref="canvas"></canvas>
         </div>
-
-        <div class="card-start__background--mobile" aria-hidden="true"></div>
     </div>
 </template>
 
@@ -48,7 +47,6 @@
 import { createGrassScene } from '~/utils/grassScene'
 
 const { goTo, positionOf, isOnScreen } = useCards()
-const isDesktop = useIsDesktop()
 const prefersReducedMotion = usePrefersReducedMotion()
 
 // ── Заголовок ────────────────────────────────────────────────
@@ -176,20 +174,31 @@ let builtWidth = 0
 let builtHeight = 0
 let observer
 let resizeTimer
+/** Прорастание травы играется один раз за визит на страницу */
+let sceneHasPlayed = false
+
+/**
+ * До какой высоты карточки поднимается трава у краёв — до середины тайтла.
+ * Колонка контента фиксирована в пикселях и стоит по центру карточки, а
+ * высота карточки на десктопе и телефоне разная, поэтому цель замеряется
+ * по DOM, а не задаётся одним числом.
+ */
+function measureEdgeRatio() {
+    const card = canvas.value?.closest('.card')
+    const title = card?.querySelector('h1')
+    if (!card || !title) return undefined
+
+    const cardBox = card.getBoundingClientRect()
+    const titleBox = title.getBoundingClientRect()
+    if (!cardBox.height) return undefined
+
+    return (cardBox.bottom - (titleBox.top + titleBox.height / 2)) / cardBox.height
+}
 
 function buildScene() {
     const element = canvas.value
     const card = element?.closest('.card')
     if (!element || !card) return
-
-    // Узкие экраны довольствуются фоновой картинкой: тяжёлая сцена там не видна.
-    // Сцену при этом снимаем: окно могли сузить уже после того, как она собралась.
-    if (!isDesktop.value) {
-        scene.value = null
-        builtWidth = 0
-        builtHeight = 0
-        return
-    }
 
     const width = card.clientWidth
     const height = card.clientHeight
@@ -198,7 +207,15 @@ function buildScene() {
     builtWidth = width
     builtHeight = height
 
-    scene.value = createGrassScene(element, { width, height })
+    // Прорастание — только при самой первой сборке: при пересборке на
+    // resize трава не должна отрастать заново; reduced-motion получает
+    // сразу взрослое поле
+    scene.value = createGrassScene(
+        element,
+        { width, height },
+        { edgeRatio: measureEdgeRatio(), grow: !sceneHasPlayed && !prefersReducedMotion.value },
+    )
+    sceneHasPlayed = true
 }
 
 onMounted(async () => {
