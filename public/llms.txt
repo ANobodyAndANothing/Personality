@@ -1,0 +1,18 @@
+# ANobodyAndANothing
+
+> Визитка middle frontend-разработчика: Vue 2/3, Nuxt 2/3, SCSS, Canvas 2D.
+> Личные проекты, опыт работы и контакты на одном сайте.
+
+## Разделы
+
+- [Главная](https://anobodyandanothing.com/): визитка, проекты, навыки и контакты
+- [Проекты](https://anobodyandanothing.com/projects): опыт работы и личные проекты
+- [vox](https://anobodyandanothing.com/vox): голосовой чат со своим сервером и нейросетевым шумоподавлением
+- [Магазин](https://anobodyandanothing.com/market): магазин декора с кастомным оформлением
+
+## Контакты
+
+- GitHub: https://github.com/ANobodyAndANothing
+- Телеграм: https://t.me/ANobodyAndANothing
+- Почта: anobodyandanothing@gmail.com
+- Резюме: https://vologda.hh.ru/resume/c1497482ff0b662b500039ed1f4a6e78766c69

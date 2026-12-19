@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;500&display=swap" rel="stylesheet">
+<style>
+    body { margin: 0; background: #0f0f0f; }
+    #wrap { position: relative; width: 1200px; height: 630px; }
+    canvas { position: absolute; inset: 0; }
+    .text { position: absolute; left: 80px; top: 78px; color: #ebebeb; font-family: Montserrat, sans-serif; }
+    .text h1 { margin: 0; font-weight: 500; font-size: 46px; letter-spacing: 2px; }
+    .text p { margin: 12px 0 0; font-weight: 300; font-size: 22px; letter-spacing: 1px; opacity: .85; }
+</style>
+</head>
+<body>
+<div id="wrap">
+    <canvas id="c"></canvas>
+    <div class="text">
+        <h1>ANobodyAndANothing</h1>
+        <p>middle frontend-разработчик</p>
+    </div>
+</div>
+<script type="module">
+    import { createGrassScene } from './grassScene.js'
+
+    // edgeRatio опускает края поля: на 16:9 трава иначе упирается в текст
+    const scene = createGrassScene(document.getElementById('c'), { width: 1200, height: 630 }, { edgeRatio: 0.55 })
+
+    // Прокручиваем сцену до «рассвета»: солнце высоко справа, трава выросла,
+    // покачивание осталось живым. grow не просим — трава сразу полная
+    for (let i = 0; i < 215; i++) scene.draw(1)
+    scene.draw(1)
+
+    window.__ready = true
+</script>
+</body>
+</html>

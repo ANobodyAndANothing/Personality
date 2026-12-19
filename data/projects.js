@@ -110,5 +110,5 @@ export const CONTACTS = {
     resume: RESUME_URL,
     phone: '+79210638647',
     phoneLabel: '+7 (921) 063-86-47',
-    site: 'https://autist-program.ru/',
+    site: 'https://anobodyandanothing.com/',
 }

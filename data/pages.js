@@ -6,7 +6,7 @@
 
 // Описание страницы: { title, description, keywords }.
 
-export const SITE_URL = 'https://dontraffic.ru'
+export const SITE_URL = 'https://anobodyandanothing.com'
 export const SITE_NAME = 'ANobodyAndANothing'
 export const SITE_IMAGE = `${SITE_URL}/images/wallpapperLink.jpg`
 
@@ -33,9 +33,12 @@ export const PAGE_META = {
         title: 'Middle frontend разработчик ANobodyAndANothing',
         description: 'Визитная карточка middle frontend разработчика ANobodyAndANothing',
         keywords: 'визитка, визитная карточка, сайт визитка, frontend, middle, разработчик, ANobodyAndANothing, заказать сайт, вёрстка',
+        // своя обложка: живая сцена травы и солнца вместо общего обоев
+        ogImage: '/images/og-main.jpg',
     },
     projects: PROJECTS_META,
     vox: VOX_META,
     market: MARKET_META,
-    marketPreview: MARKET_META,
+    // превью маркета — служебная страница, в выдачу её не пускаем
+    marketPreview: { ...MARKET_META, robots: 'noindex, nofollow' },
 }

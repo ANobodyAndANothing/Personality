@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;500&display=swap" rel="stylesheet">
+<style>
+    body { margin: 0; background: #0f0f0f; }
+    #wrap { position: relative; width: 1200px; height: 630px; }
+    canvas { position: absolute; inset: 0; }
+    .text { position: absolute; left: 80px; top: 96px; color: #ebebeb; font-family: Montserrat, sans-serif; }
+    .text .brand { font-weight: 300; font-size: 20px; letter-spacing: 1px; opacity: .8; }
+    .text h1 { margin: 26px 0 0; font-weight: 500; font-size: 64px; letter-spacing: 1px; }
+    .text p { margin: 14px 0 0; font-weight: 300; font-size: 28px; letter-spacing: .5px; opacity: .85; }
+</style>
+</head>
+<body>
+<div id="wrap">
+    <canvas id="c"></canvas>
+    <div class="text">
+        <div class="brand">ANobodyAndANothing</div>
+        <h1>Копирование сайта</h1>
+        <p>с Тильды и конструкторов на свой хостинг</p>
+    </div>
+</div>
+<script type="module">
+    import { createGrassScene } from './grassScene.js'
+
+    // тексты обложки приходят параметрами ссылки: ?title=...&sub=...
+    const params = new URLSearchParams(location.search)
+    document.querySelector('.text h1').textContent = params.get('title') ?? 'Копирование сайта'
+    document.querySelector('.text p').textContent = params.get('sub') ?? 'с Тильды и конструкторов на свой хостинг'
+
+    // та же сцена, что и на OG: край поля опущен, чтобы текст читался
+    const scene = createGrassScene(document.getElementById('c'), { width: 1200, height: 630 }, { edgeRatio: 0.5 })
+
+    for (let i = 0; i < 215; i++) scene.draw(1)
+    scene.draw(1)
+
+    window.__ready = true
+</script>
+</body>
+</html>

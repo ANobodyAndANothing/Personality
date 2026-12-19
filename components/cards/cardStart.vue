@@ -11,7 +11,7 @@
                 <span class="card-start__letters" aria-hidden="true"><span
                     v-for="(letter, index) in LETTERS"
                     :key="index"
-                    :class="{ 'is-capital': letter.isCapital }"
+                    :class="{ 'is-capital': letter.isCapital, 'is-word-start': letter.wordStart }"
                     :style="{ '--delay': `${letter.delay}ms` }"
                 >{{ letter.char }}</span></span>
             </h1>
@@ -137,6 +137,8 @@ const LETTERS = (() => {
     return CHARS.map(({ char, isCapital }, index) => ({
         char,
         isCapital,
+        // заглавная в начале слова — граница между словами: по ней отступ
+        wordStart: isCapital && (index === 0 || NICKNAME[index - 1] === NICKNAME[index - 1].toLowerCase()),
         delay: isCapital
             ? SCENE_LEAD_MS + capitals++ * CAPITAL_STEP_MS
             : expandDelays.get(index),

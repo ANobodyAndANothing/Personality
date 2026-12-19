@@ -93,7 +93,7 @@ export const SKILL_SLIDES = [
             icon: '/svg/skills/javascript.svg',
             short: 'JS',
             experience: 'Больше 2х лет',
-            example: 'https://dontraffic.ru/market',
+            example: 'https://anobodyandanothing.com/market',
             courses: [
                 {
                     title: '«Продвинутый курс JavaScript»',
@@ -157,7 +157,7 @@ export const SKILL_SLIDES = [
             name: 'NUXT',
             icon: '/svg/skills/nuxt.svg',
             experience: 'Больше 2х лет',
-            example: 'https://dontraffic.ru/market',
+            example: 'https://anobodyandanothing.com/market',
             recommendations: [
                 {
                     title: 'Компания «xseven»',

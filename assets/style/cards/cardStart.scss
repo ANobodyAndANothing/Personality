@@ -93,6 +93,12 @@ $slogan-duration: 760ms;
             animation: letterExpand var(--letter-duration, $letter-duration) var(--delay, 0ms) linear backwards;
         }
 
+        // Ник читается одним слитным блоком; лёгкий отступ в начале каждого
+        // слова разводит их, не разрывая сборку
+        .is-word-start {
+            margin-left: .2em;
+        }
+
         .is-capital {
             font-weight: 700;
             // Обводка .text-shadow плюс свечение: заглавная читается

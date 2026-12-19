@@ -36,11 +36,15 @@ const onScreen = computed(() => isOnScreen('cardProjects'))
 
 
 // Вид записи. У места работы есть срок, и он показан пилюлями над блоком
-// и под ним; у личного проекта срока нет, и пилюли ему не рисуются.
+// и под ним; у задания есть только начало; у личного проекта срока нет,
+// и пилюли ему не рисуются.
 const KIND_JOB = 'job'
+const KIND_TASK = 'task'
 const KIND_PROJECT = 'project'
 
-// данные проектов (порядок = хронология слева направо)
+// данные проектов (порядок = хронология слева направо).
+// frozen: true — проект на паузе: ссылки у него нет, а над блоком рисуется
+// пилюля «заморожен» вместо пилюль с датами
 const projectsData = [
     {
         kind: KIND_JOB,
@@ -158,12 +162,47 @@ const projectsData = [
     },
 
     {
+        kind: KIND_TASK,
+        title: 'Вологда-Брус',
+        logo: 'vologda-brus',
+
+        company: {
+            name: 'Вологда-Брус',
+            link: 'https://vologda-brus.ru/'
+        },
+
+        experience: {
+            from: '2026-10',
+        },
+
+        // нижняя пилюля: тип занятости. У задания он «разовое»: фиксированный
+        // состав работ из ТЗ и одна сдача
+        typeLabel: 'РАЗОВОЕ ЗАДАНИЕ',
+
+        description: 'Воссоздание сайта с Тильды на своей платформе: вёрстка и формы заново, скорость и поисковая видимость по аудиту из 44 замечаний, свой хостинг и переадресация со старого адреса',
+
+        // восемь этапов ТЗ, сжато до одного строчки на этап
+        duties: {
+            1: 'Воссоздание сайта один в один: страницы, блоки и интерактив',
+            2: 'Путь к заявке: кнопки-призывы без скриптов и формы со защитой от роботов',
+            3: 'Поисковая видимость: заголовки, описания, микроразметка и блог',
+            4: 'Скорость: пережатие фото, адаптивные версии и отложенная загрузка',
+            5: 'Новые страницы: для дилеров и подвал с реквизитами и картой',
+            6: 'Тексты и документы: имена, опыт компании, опечатки, политика и cookie',
+            7: 'Хостинг и домены: Timeweb, HTTPS, переадресации и кэширование',
+            8: 'Сдача: тестовые заявки, проверка индексации и Метрика',
+        },
+
+        tags: 'HTML, CSS, JavaScript, SEO'
+    },
+
+    {
         kind: KIND_PROJECT,
         title: 'Магазин',
+        frozen: true,
 
         project: {
             name: 'market',
-            link: 'https://anobodyandanothing.com/market/',
             description: 'Небольшой магазин по продаже интересных вещей с услугой индивидуального (кастомного) оформления'
         },
 
@@ -173,11 +212,11 @@ const projectsData = [
     {
         kind: KIND_PROJECT,
         title: 'Голосовой чат',
+        frozen: true,
 
         project: {
             name: 'vox',
-            link: '/projects',
-            description: 'Голосовая связь для своей компании на домашнем сервере: шумоподавление нейросетью, комнаты, показ экрана'
+            description: 'Голосовой чат с возможностью локального подключения до 6 человек. Шумодав с нейронкой'
         },
 
         tags: 'JavaScript, Nuxt3, Electron, LiveKit, WebRTC, WebAssembly'
@@ -545,7 +584,10 @@ const blockRect = (index) => groupAnchors(index).block
  * прошли бы сквозь пилюлю.
  */
 const groupTopEdge = (index, blockY) => {
-    return blockY - (hasDates(projectsData[index]) ? PILL_GAP + PILL_HEIGHT : 0)
+    const project = projectsData[index]
+    const hasPill = hasDates(project) || project.kind === KIND_TASK || project.frozen
+
+    return blockY - (hasPill ? PILL_GAP + PILL_HEIGHT : 0)
 }
 
 // прямоугольник блока в устоявшемся положении — по нему считается геометрия панели,
@@ -637,21 +679,32 @@ const buildPanelBlocks = (project) => {
                 ]
             })
         }
+    } else if (project.kind === KIND_TASK) {
+        blocks.push({
+            runs: [
+                { text: 'Задание для ' },
+                { text: project.company.name, link: project.company.link, underline: true },
+            ]
+        })
     } else {
-        // У личного проекта нет ни должности, ни срока — только он сам
+        // У личного проекта нет ни должности, ни срока — только он сам.
+        // У замороженных ссылок нет, и подчёркивать нечего
         blocks.push({
             runs: [
                 { text: 'Личный проект ' },
-                { text: project.project.name, link: project.project.link, underline: true }
+                { text: project.project.name, link: project.project.link, underline: Boolean(project.project.link) }
             ]
         })
     }
 
-    const description = project.project ? project.project.description : project.company.description
+    // описание живёт то в проекте, то в компании, а у задания — в самой записи
+    const description = project.project?.description ?? project.company?.description ?? project.description
     if (description) blocks.push({ marginTop: 6, runs: [{ text: description }] })
 
     if (project.duties) {
-        const caption = project.kind === KIND_JOB ? 'Обязанности на рабочем месте:' : 'Что внутри:'
+        const caption = project.kind === KIND_JOB
+            ? 'Обязанности на рабочем месте:'
+            : project.kind === KIND_TASK ? 'Этапы работы:' : 'Что внутри:'
 
         blocks.push({ marginTop: 16, runs: [{ text: caption, font: PANEL_FONT_BOLD }] })
 
@@ -804,6 +857,62 @@ const printPill = (text, point) => {
     context.letterSpacing = '0px'
 }
 
+/**
+ * Снежинка: три пересекающиеся линии со скруглёнными концами — тот же
+ * штриховой стиль, что у логотипов проектов. На таком кегле веточки не
+ * читаются, поэтому снежинка остаётся простой и чистой.
+ */
+const drawSnowflake = (cx, cy, radius) => {
+    context.strokeStyle = COLOR_LINE
+    context.lineWidth = 1
+    context.lineCap = 'round'
+    context.beginPath()
+
+    for (let index = 0; index < 3; index += 1) {
+        const angle = (Math.PI / 3) * index
+
+        context.moveTo(cx - Math.cos(angle) * radius, cy - Math.sin(angle) * radius)
+        context.lineTo(cx + Math.cos(angle) * radius, cy + Math.sin(angle) * radius)
+    }
+
+    context.stroke()
+}
+
+// пилюля паузы проекта: снежинка и «заморожен», выглядит как пилюли дат
+const printFrozenPill = (point) => {
+    const text = 'заморожен'
+    const iconSize = 10
+    const iconGap = 6
+
+    context.font = PILL_FONT
+    context.letterSpacing = '1px'
+
+    const textWidth = context.measureText(text).width
+    const width = PILL_PADDING * 2 + iconSize + iconGap + textWidth
+    const x = point.x - width / 2
+    const y = point.y - PILL_HEIGHT / 2
+
+    // тело со свечением — копия пилюли дат
+    context.shadowColor = COLOR_LINE
+    context.shadowBlur = GLOW_BASE
+    roundRectPath(x, y, width, PILL_HEIGHT, PILL_RADIUS)
+    context.fillStyle = COLOR_BACK
+    context.fill()
+    context.strokeStyle = COLOR_LINE
+    context.lineWidth = 1
+    context.stroke()
+    context.shadowBlur = 0
+
+    drawSnowflake(x + PILL_PADDING + iconSize / 2, point.y, iconSize / 2)
+
+    context.fillStyle = COLOR_LINE
+    context.textAlign = 'left'
+    context.textBaseline = 'middle'
+    context.fillText(text, x + PILL_PADDING + iconSize + iconGap, point.y + 1)
+
+    context.letterSpacing = '0px'
+}
+
 // отрисовка блока проекта: логотип слева, название справа от него
 const printBlock = (index, rect, hovered, step) => {
     // Под курсором блок выворачивается, вне — возвращается к чёрному.
@@ -941,6 +1050,13 @@ const printTimeline = (step) => {
         if (hasDates(project)) {
             printPill(formatDate(project.experience.from), anchors.start)
             printPill(formatDate(project.experience.before), anchors.end)
+        } else if (project.kind === KIND_TASK) {
+            // сверху дата начала, снизу метка типа
+            printPill(formatDate(project.experience.from), anchors.start)
+            printPill(project.typeLabel ?? 'ЗАДАНИЕ', anchors.end)
+        } else if (project.frozen) {
+            // у замороженных проектов верхняя пилюля занята паузой
+            printFrozenPill(anchors.start)
         }
 
         printBlock(index, block, !pointerDown && isInside(pointerX, pointerY, block), step)
@@ -1321,7 +1437,8 @@ const loadLogos = () => {
     projectsData.forEach((project, index) => {
         const image = new Image()
 
-        image.src = `/svg/projects/${getName(project)}-logo.svg`
+        // logo — ключ файла логотипа, если он не совпадает с названием компании
+        image.src = `/svg/projects/${project.logo ?? getName(project)}-logo.svg`
         image.onload = () => {
             logos[index] = image
             logosDark[index] = createDarkLogo(image)
