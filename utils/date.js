@@ -46,12 +46,15 @@ export function formatDuration(from, to) {
     const end = parseYearMonth(to)
 
     const totalMonths = Math.max(0, (end.year - start.year) * 12 + (end.month - start.month))
+    // Период короче месяца словами не описывается — только отдельной строкой
+    if (totalMonths === 0) return 'меньше месяца'
+
     const years = Math.floor(totalMonths / 12)
     const months = totalMonths % 12
 
     const parts = []
     if (years > 0) parts.push(`${years} ${plural(years, ['год', 'года', 'лет'])}`)
-    if (months > 0 || years === 0) parts.push(`${months} ${plural(months, ['месяц', 'месяца', 'месяцев'])}`)
+    if (months > 0) parts.push(`${months} ${plural(months, ['месяц', 'месяца', 'месяцев'])}`)
 
     return parts.join(' ')
 }

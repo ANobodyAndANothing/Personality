@@ -131,25 +131,9 @@ function onPointerLeave() {
 }
 
 // ── Сцена ────────────────────────────────────────────────────
-let builtWidth = 0
-let builtHeight = 0
-let observer
-let resizeTimer
-
-function buildScene() {
-    const element = canvas.value
-    const card = element?.closest('.card')
-    if (!element || !card) return
-
-    const width = card.clientWidth
-    const height = card.clientHeight
-    if (!width || !height || (width === builtWidth && height === builtHeight)) return
-
-    builtWidth = width
-    builtHeight = height
-
+useSceneResize(canvas, ({ width, height }) => {
     scene.value = createSeaScene(
-        element,
+        canvas.value,
         { width, height },
         {
             touch: !hasFinePointer.value,
@@ -158,27 +142,5 @@ function buildScene() {
     )
     // Пересобранная сцена возвращается на тот слайд, где был посетитель
     scene.value?.goToSlide(activeSlide.value)
-}
-
-onMounted(async () => {
-    await nextTick()
-    buildScene()
-
-    const card = canvas.value?.closest('.card')
-    if (!card) return
-
-    // Размеры холста заданы в пикселях, поэтому при изменении окна сцену нужно
-    // собрать заново. На телефоне адресная строка дёргает высоту на каждой
-    // прокрутке, а пересборка перерисовывает все спрайты — поэтому с задержкой.
-    observer = new ResizeObserver(() => {
-        clearTimeout(resizeTimer)
-        resizeTimer = setTimeout(buildScene, 200)
-    })
-    observer.observe(card)
-})
-
-onBeforeUnmount(() => {
-    clearTimeout(resizeTimer)
-    observer?.disconnect()
 })
 </script>

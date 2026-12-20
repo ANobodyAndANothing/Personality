@@ -88,7 +88,9 @@ const randomInteger = (min, max) => Math.floor(min + Math.random() * (max + 1 - 
 export function createSeaScene(canvas, size, options = {}) {
     // Холст лежит на чёрной подложке карточки, так что альфа-канал ему не нужен:
     // без него браузер не смешивает каждый кадр со страницей
-    const fitted = fitCanvas(canvas, size, { opaque: true })
+    // Небо оставляем прозрачным: цитата лежит под холстом и должна быть
+    // видна сквозь него, а воду заливает полосо́к под волнами
+    const fitted = fitCanvas(canvas, size)
     if (!fitted) return null
 
     const { context, ratio } = fitted
@@ -713,9 +715,9 @@ export function createSeaScene(canvas, size, options = {}) {
 
     return {
         draw(step = 1) {
-            // Холст без альфа-канала нечем «очистить» в цвет фона — заливаем сами
-            context.fillStyle = COLOR_DARK
-            context.fillRect(0, 0, width, height)
+            // Прозрачное небо: под холстом живёт цитата, вода доливается ниже
+            // волн отдельной заливкой
+            context.clearRect(0, 0, width, height)
 
             parallaxX = pointerX < 0 ? 0 : (pointerX - width / 2) / PARALLAX_DAMPING
             parallaxY = pointerX < 0 ? 0 : (pointerY - height / 2) / PARALLAX_DAMPING

@@ -169,13 +169,6 @@ useAnimationFrame(
     () => Boolean(scene.value) && isOnScreen('cardStart'),
 )
 
-// Размеры холста заданы в пикселях, поэтому сцену нужно собирать заново
-// на каждое изменение размера карточки. Запоминаем, на чём она собрана,
-// чтобы не пересобирать её впустую.
-let builtWidth = 0
-let builtHeight = 0
-let observer
-let resizeTimer
 /** Прорастание травы играется один раз за визит на страницу */
 let sceneHasPlayed = false
 
@@ -197,47 +190,15 @@ function measureEdgeRatio() {
     return (cardBox.bottom - (titleBox.top + titleBox.height / 2)) / cardBox.height
 }
 
-function buildScene() {
-    const element = canvas.value
-    const card = element?.closest('.card')
-    if (!element || !card) return
-
-    const width = card.clientWidth
-    const height = card.clientHeight
-    if (!width || !height || (width === builtWidth && height === builtHeight)) return
-
-    builtWidth = width
-    builtHeight = height
-
+useSceneResize(canvas, ({ width, height }) => {
     // Прорастание — только при самой первой сборке: при пересборке на
     // resize трава не должна отрастать заново; reduced-motion получает
     // сразу взрослое поле
     scene.value = createGrassScene(
-        element,
+        canvas.value,
         { width, height },
         { edgeRatio: measureEdgeRatio(), grow: !sceneHasPlayed && !prefersReducedMotion.value },
     )
     sceneHasPlayed = true
-}
-
-onMounted(async () => {
-    await nextTick()
-    buildScene()
-
-    const card = canvas.value?.closest('.card')
-    if (!card) return
-
-    // С задержкой: на телефоне адресная строка дёргает высоту на каждой
-    // прокрутке, а пересборка заново раскладывает всё поле травы
-    observer = new ResizeObserver(() => {
-        clearTimeout(resizeTimer)
-        resizeTimer = setTimeout(buildScene, 200)
-    })
-    observer.observe(card)
-})
-
-onBeforeUnmount(() => {
-    clearTimeout(resizeTimer)
-    observer?.disconnect()
 })
 </script>

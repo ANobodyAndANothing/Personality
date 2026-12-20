@@ -26,202 +26,14 @@
 <script setup>
 import { createSprite } from '~/composables/useCanvas'
 import { createSkyScene } from '~/utils/skyScene'
+import { PROJECTS, KIND_JOB, KIND_TASK, KIND_PROJECT } from '~/data/projects'
+import { formatYearMonth, formatDuration } from '~/utils/date'
 
 const { positionOf, isOnScreen } = useCards()
 
 // Карточка считается на экране и во время проезда, поэтому анимация
 // не замирает на переходе и не крутится за краем экрана
 const onScreen = computed(() => isOnScreen('cardProjects'))
-
-
-
-// Вид записи. У места работы есть срок, и он показан пилюлями над блоком
-// и под ним; у задания есть только начало; у личного проекта срока нет,
-// и пилюли ему не рисуются.
-const KIND_JOB = 'job'
-const KIND_TASK = 'task'
-const KIND_PROJECT = 'project'
-
-// данные проектов (порядок = хронология слева направо).
-// frozen: true — проект на паузе: ссылки у него нет, а над блоком рисуется
-// пилюля «заморожен» вместо пилюль с датами
-const projectsData = [
-    {
-        kind: KIND_JOB,
-        title: 'Кайли',
-
-        project: {
-            name: 'qayli',
-            link: 'https://qayli.com/',
-            description: 'Портал для поиска новостроек и ипотечных предложений'
-        },
-
-        company: {
-            name: 'x.seven',
-            link: 'https://xseven.io/'
-        },
-
-        job: {
-            name: 'Frontend-разработчик',
-            link: 'https://vologda.hh.ru/resume/c1497482ff0b662b500039ed1f4a6e78766c69'
-        },
-
-        experience: {
-            from: '2021-08',
-            before: '2023-04'
-        },
-
-        duties: {
-            1: 'Декомпозиция задач и оценка сроков',
-            2: 'Адаптивная верстка (html, css, scss) страниц портала по макетам из Figma',
-            3: 'Написание, исправление и поддержка компонентов Vue.js',
-            4: 'Перенос страниц портала со стека php/html+css на стек php/nuxt.js',
-            5: 'Работа с REST-API для реализации логики на стороне клиента',
-            6: 'Оптимизация запросов к API',
-            7: 'Исправление багов',
-            8: 'Добавление нового функционала',
-        },
-
-        achievements: {
-            1: 'Совместно с backend программистом полностью перевели портал со стека php/html+css на стек php/nuxt.js с реализацией рендеринга страниц на сервере (SSR)',
-            2: 'На 30% сократил количество запросов к API',
-            3: 'Занял 2 место в компании по соревнованию быстрой печати среди программистов',
-        },
-
-        tags: 'JavaScript, Vue2, Nuxt2, Git, WebPack, Editor.js, Node.js'
-    },
-
-    {
-        kind: KIND_JOB,
-        title: 'Сервизория',
-
-        company: {
-            name: 'servizoria',
-            link: 'https://servizoria.ru/',
-            description: 'Экосистема маркетинговых исследований и продуктов для бизнеса'
-        },
-
-        job: {
-            name: 'Frontend-разработчик',
-            link: 'https://vologda.hh.ru/resume/c1497482ff0b662b500039ed1f4a6e78766c69'
-        },
-
-        experience: {
-            from: '2023-04',
-            before: '2024-07'
-        },
-
-        duties: {
-            1: 'Декомпозиция задач и оценка сроков',
-            2: 'Адаптивная верстка (html, css, scss) страниц портала по макетам из Figma',
-            3: 'Добавление нового функционала',
-            4: 'Написание кода на jQuery и поддержка/обновление legacy кода',
-            5: 'Перенос проекта на Nuxt 3',
-        },
-
-        tags: 'JavaScript, jQuery, Nuxt3, SCSS, Figma, Git'
-    },
-
-    {
-        kind: KIND_JOB,
-        title: 'Нанософт',
-
-        project: {
-            name: 'nanosoft',
-            link: 'https://nanosoft.team/',
-            description: 'Сайт компании: дизайн и разработка целиком, от макета до сервера'
-        },
-
-        company: {
-            name: 'nanocad',
-            link: 'https://www.nanocad.ru/'
-        },
-
-        job: {
-            name: 'Программист 1С / Интегратор',
-            link: 'https://vologda.hh.ru/resume/c1497482ff0b662b500039ed1f4a6e78766c69'
-        },
-
-        experience: {
-            from: '2024-11',
-            before: '2026-10'
-        },
-
-        duties: {
-            1: 'Настройка и создание интеграций с внешними сервисами',
-            2: 'Доработка и создание печатных форм, внешних обработок и функционала по требованиям',
-            3: 'Работа с клиентами: помощь и формирование задач',
-            4: 'Разработка и поддержка сайта компании как дизайнер и fullstack-разработчик',
-        },
-
-        achievements: {
-            1: 'Прошёл официальное обучение Anthropic по Claude Code: не формат «сделай мне задачу», а тонкая настройка и понимание процессов под капотом — два сертификата',
-        },
-
-        tags: '1С, JavaScript, HTML, CSS, Figma, Claude Code'
-    },
-
-    {
-        kind: KIND_TASK,
-        title: 'Вологда-Брус',
-        logo: 'vologda-brus',
-
-        company: {
-            name: 'Вологда-Брус',
-            link: 'https://vologda-brus.ru/'
-        },
-
-        experience: {
-            from: '2026-10',
-        },
-
-        // нижняя пилюля: тип занятости. У задания он «разовое»: фиксированный
-        // состав работ из ТЗ и одна сдача
-        typeLabel: 'РАЗОВОЕ ЗАДАНИЕ',
-
-        description: 'Воссоздание сайта с Тильды на своей платформе: вёрстка и формы заново, скорость и поисковая видимость по аудиту из 44 замечаний, свой хостинг и переадресация со старого адреса',
-
-        // восемь этапов ТЗ, сжато до одного строчки на этап
-        duties: {
-            1: 'Воссоздание сайта один в один: страницы, блоки и интерактив',
-            2: 'Путь к заявке: кнопки-призывы без скриптов и формы со защитой от роботов',
-            3: 'Поисковая видимость: заголовки, описания, микроразметка и блог',
-            4: 'Скорость: пережатие фото, адаптивные версии и отложенная загрузка',
-            5: 'Новые страницы: для дилеров и подвал с реквизитами и картой',
-            6: 'Тексты и документы: имена, опыт компании, опечатки, политика и cookie',
-            7: 'Хостинг и домены: Timeweb, HTTPS, переадресации и кэширование',
-            8: 'Сдача: тестовые заявки, проверка индексации и Метрика',
-        },
-
-        tags: 'HTML, CSS, JavaScript, SEO'
-    },
-
-    {
-        kind: KIND_PROJECT,
-        title: 'Магазин',
-        frozen: true,
-
-        project: {
-            name: 'market',
-            description: 'Небольшой магазин по продаже интересных вещей с услугой индивидуального (кастомного) оформления'
-        },
-
-        tags: 'JavaScript, Nuxt3, SCSS, Canvas'
-    },
-
-    {
-        kind: KIND_PROJECT,
-        title: 'Голосовой чат',
-        frozen: true,
-
-        project: {
-            name: 'vox',
-            description: 'Голосовой чат с возможностью локального подключения до 6 человек. Шумодав с нейронкой'
-        },
-
-        tags: 'JavaScript, Nuxt3, Electron, LiveKit, WebRTC, WebAssembly'
-    }
-]
 
 
 
@@ -391,63 +203,8 @@ const bulge = (t) => 1 + Math.sin(clamp(t, 0, 1) * Math.PI) * 0.05
 
 const clamp = (value, min, max) => Math.min(Math.max(value, min), max)
 
-const plural = (count, forms) => {
-    const tail = count % 10
-    const hundred = count % 100
-
-    if (tail === 1 && hundred !== 11) return forms[0]
-    if (tail >= 2 && tail <= 4 && (hundred < 10 || hundred >= 20)) return forms[1]
-
-    return forms[2]
-}
-
-const MONTHS = [
-    'ЯНВАРЬ', 'ФЕВРАЛЬ', 'МАРТ', 'АПРЕЛЬ', 'МАЙ', 'ИЮНЬ',
-    'ИЮЛЬ', 'АВГУСТ', 'СЕНТЯБРЬ', 'ОКТЯБРЬ', 'НОЯБРЬ', 'ДЕКАБРЬ'
-]
-
-// подпись на пилюле даты
-const formatDate = (date) => {
-    if (date === 'actual') return 'ПО НАСТОЯЩЕЕ ВРЕМЯ'
-
-    const [year, month] = date.split('-').map(Number)
-
-    return `${MONTHS[month - 1]} ${year}`
-}
-
-// количество месяцев между двумя точками
-const monthsBetween = (from, before) => {
-    const [fromYear, fromMonth] = from.split('-').map(Number)
-    let beforeYear
-    let beforeMonth
-
-    if (before === 'actual') {
-        const now = new Date()
-
-        beforeYear = now.getFullYear()
-        beforeMonth = now.getMonth() + 1
-    } else {
-        const parts = before.split('-').map(Number)
-
-        beforeYear = parts[0]
-        beforeMonth = parts[1]
-    }
-
-    return Math.max(0, (beforeYear - fromYear) * 12 + (beforeMonth - fromMonth))
-}
-
-// стаж прописью: «1 год 8 месяцев»
-const getExperience = (experience) => {
-    const total = monthsBetween(experience.from, experience.before)
-    const years = Math.floor(total / 12)
-    const months = total % 12
-    const parts = []
-
-    if (years) parts.push(`${years} ${plural(years, ['год', 'года', 'лет'])}`)
-    if (months) parts.push(`${months} ${plural(months, ['месяц', 'месяца', 'месяцев'])}`)
-
-    return parts.length ? parts.join(' ') : 'меньше месяца'
-}
+// подпись на пилюле: 'actual' — отдельная строка, иначе месяц заглавными
+const pillDate = (date) => date === 'actual' ? 'ПО НАСТОЯЩЕЕ ВРЕМЯ' : formatYearMonth(date).toUpperCase()
 
 const getName = (project) => project.project ? project.project.name : project.company.name
 const getTitle = (project) => project.title || getName(project)
@@ -477,7 +234,7 @@ const isInside = (x, y, rect) => {
 const measureLayout = () => {
     context.font = BLOCK_FONT
 
-    layout.blockWidths = projectsData.map((project) => {
+    layout.blockWidths = PROJECTS.map((project) => {
         return BLOCK_PADDING_X * 2 + BLOCK_ICON + BLOCK_ICON_GAP + context.measureText(getTitle(project)).width
     })
 
@@ -489,7 +246,7 @@ const measureLayout = () => {
     // На узком холсте половины не хватает — блоки налезли бы друг на друга,
     // поэтому шаг не опускается ниже самого широкого блока с просветом.
     layout.pitch = Math.max(canvasWidth / 2, layout.maxBlockWidth + BLOCK_GAP)
-    layout.blockCenter = projectsData.map((project, index) => index * layout.pitch)
+    layout.blockCenter = PROJECTS.map((project, index) => index * layout.pitch)
 }
 
 // сдвиг ленты, при котором блок стоит ровно по центру холста
@@ -497,7 +254,7 @@ const centerOffset = (index) => canvasWidth / 2 - layout.blockCenter[index]
 
 // границы прокрутки ленты: дальше крайних блоков лента не уезжает
 const scrollBounds = () => ({
-    min: centerOffset(projectsData.length - 1),
+    min: centerOffset(PROJECTS.length - 1),
     max: centerOffset(0)
 })
 
@@ -511,7 +268,7 @@ const settleFocus = () => {
     const flick = clamp(Math.round(-velocityX / 18), -1, 1)
     const raw = (canvasWidth / 2 - offsetX) / layout.pitch
 
-    focusIndex = clamp(Math.round(raw) + flick, 0, projectsData.length - 1)
+    focusIndex = clamp(Math.round(raw) + flick, 0, PROJECTS.length - 1)
     velocityX = 0
 }
 
@@ -584,7 +341,7 @@ const blockRect = (index) => groupAnchors(index).block
  * прошли бы сквозь пилюлю.
  */
 const groupTopEdge = (index, blockY) => {
-    const project = projectsData[index]
+    const project = PROJECTS[index]
     const hasPill = hasDates(project) || project.kind === KIND_TASK || project.frozen
 
     return blockY - (hasPill ? PILL_GAP + PILL_HEIGHT : 0)
@@ -656,7 +413,7 @@ const buildPanelBlocks = (project) => {
                 { text: 'Работал ' },
                 { text: project.job.name, link: project.job.link, underline: true },
                 { text: ' в течении ' },
-                { text: getExperience(project.experience), underline: true }
+                { text: formatDuration(project.experience.from, project.experience.before), underline: true }
             ]
         })
 
@@ -802,7 +559,7 @@ const rebuildPanel = () => {
 
     const maxWidth = panelTarget().width - PANEL_PADDING_X * 2 - PANEL_SCROLLBAR - 6
 
-    panelDoc = layoutPanelBlocks(buildPanelBlocks(projectsData[activeIndex.value]), maxWidth)
+    panelDoc = layoutPanelBlocks(buildPanelBlocks(PROJECTS[activeIndex.value]), maxWidth)
     panelContentHeight = panelDoc.height
 
     panelScrollMax = Math.max(0, panelDoc.height - (panelTarget().height - PANEL_PADDING_Y * 2))
@@ -828,16 +585,8 @@ const addPanelScroll = (delta) => {
 
 
 
-// отрисовка пилюли с датой, центр задаётся точкой из groupAnchors
-const printPill = (text, point) => {
-    context.font = PILL_FONT
-    context.letterSpacing = '1px'
-
-    const width = context.measureText(text).width + PILL_PADDING * 2
-    const x = point.x - width / 2
-    const y = point.y - PILL_HEIGHT / 2
-
-    // тело со свечением
+// тело пилюли со свечением — общее для пилюли дат и пилюли паузы
+const pillBody = (x, y, width) => {
     context.shadowColor = COLOR_LINE
     context.shadowBlur = GLOW_BASE
     roundRectPath(x, y, width, PILL_HEIGHT, PILL_RADIUS)
@@ -847,6 +596,18 @@ const printPill = (text, point) => {
     context.lineWidth = 1
     context.stroke()
     context.shadowBlur = 0
+}
+
+// отрисовка пилюли с датой, центр задаётся точкой из groupAnchors
+const printPill = (text, point) => {
+    context.font = PILL_FONT
+    context.letterSpacing = '1px'
+
+    const width = context.measureText(text).width + PILL_PADDING * 2
+    const x = point.x - width / 2
+    const y = point.y - PILL_HEIGHT / 2
+
+    pillBody(x, y, width)
 
     // подпись
     context.fillStyle = COLOR_LINE
@@ -892,16 +653,7 @@ const printFrozenPill = (point) => {
     const x = point.x - width / 2
     const y = point.y - PILL_HEIGHT / 2
 
-    // тело со свечением — копия пилюли дат
-    context.shadowColor = COLOR_LINE
-    context.shadowBlur = GLOW_BASE
-    roundRectPath(x, y, width, PILL_HEIGHT, PILL_RADIUS)
-    context.fillStyle = COLOR_BACK
-    context.fill()
-    context.strokeStyle = COLOR_LINE
-    context.lineWidth = 1
-    context.stroke()
-    context.shadowBlur = 0
+    pillBody(x, y, width)
 
     drawSnowflake(x + PILL_PADDING + iconSize / 2, point.y, iconSize / 2)
 
@@ -981,7 +733,7 @@ const printBlock = (index, rect, hovered, step) => {
     context.textAlign = 'left'
     context.textBaseline = 'middle'
     context.fillText(
-        getTitle(projectsData[index]),
+        getTitle(PROJECTS[index]),
         iconX + BLOCK_ICON + BLOCK_ICON_GAP,
         rect.y + rect.height / 2 + 1
     )
@@ -1029,7 +781,7 @@ const printTimeline = (step) => {
 
     // Связи идут первыми: блоки заливаются фоном и перекрывают концы пунктира.
     // Когда сосед сдвинут вниз, линия становится диагональной — так и задумано
-    for (let index = 0; index < projectsData.length - 1; index += 1) {
+    for (let index = 0; index < PROJECTS.length - 1; index += 1) {
         if (!isVisible(index) && !isVisible(index + 1)) continue
 
         const from = groupAnchors(index).block
@@ -1041,18 +793,18 @@ const printTimeline = (step) => {
         )
     }
 
-    projectsData.forEach((project, index) => {
+    PROJECTS.forEach((project, index) => {
         if (!isVisible(index)) return
 
         const anchors = groupAnchors(index)
         const block = anchors.block
 
         if (hasDates(project)) {
-            printPill(formatDate(project.experience.from), anchors.start)
-            printPill(formatDate(project.experience.before), anchors.end)
+            printPill(pillDate(project.experience.from), anchors.start)
+            printPill(pillDate(project.experience.before), anchors.end)
         } else if (project.kind === KIND_TASK) {
             // сверху дата начала, снизу метка типа
-            printPill(formatDate(project.experience.from), anchors.start)
+            printPill(pillDate(project.experience.from), anchors.start)
             printPill(project.typeLabel ?? 'ЗАДАНИЕ', anchors.end)
         } else if (project.frozen) {
             // у замороженных проектов верхняя пилюля занята паузой
@@ -1254,7 +1006,7 @@ const handleWheel = (event) => {
 
     if (Math.abs(wheelAmount) < WHEEL_STEP) return
 
-    focusIndex = clamp(focusIndex + Math.sign(wheelAmount), 0, projectsData.length - 1)
+    focusIndex = clamp(focusIndex + Math.sign(wheelAmount), 0, PROJECTS.length - 1)
     wheelAmount = 0
 }
 
@@ -1401,13 +1153,20 @@ const resizeCanvas = () => {
     offsetXTarget = clamp(offsetXTarget, bounds.min, bounds.max)
 }
 
+// С задержкой, как у морей и травы: пересборка сцены и тёмных копий логотипов
+// дорогая, а высота окна дёргается на каждом пикселе перетаскивания
+let resizeTimer
+
 const handleResize = () => {
-    resizeCanvas()
+    clearTimeout(resizeTimer)
+    resizeTimer = setTimeout(() => {
+        resizeCanvas()
 
-    offsetX = offsetTarget()
-    rowY = rowTarget()
+        offsetX = offsetTarget()
+        rowY = rowTarget()
 
-    requestFrame()
+        requestFrame()
+    }, 200)
 }
 
 /**
@@ -1434,7 +1193,7 @@ const createDarkLogo = (image) => {
 
 // загрузка логотипов
 const loadLogos = () => {
-    projectsData.forEach((project, index) => {
+    PROJECTS.forEach((project, index) => {
         const image = new Image()
 
         // logo — ключ файла логотипа, если он не совпадает с названием компании
@@ -1560,7 +1319,7 @@ const canvasInit = () => {
 
 // старт компонента
 onMounted(() => {
-    if (!process.client) return
+    if (!import.meta.client) return
 
     canvasInit()
 
@@ -1569,7 +1328,9 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
-    if (!process.client) return
+    if (!import.meta.client) return
+
+    clearTimeout(resizeTimer)
 
     if (animationId) cancelAnimationFrame(animationId)
 
