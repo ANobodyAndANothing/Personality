@@ -1,3 +1,5 @@
+import { pixelRatio } from './useCanvas'
+
 /**
  * Пересборка сцены на изменение размера карточки.
  *
@@ -10,11 +12,14 @@
  * @param canvasRef ref на canvas сцены
  * @param create    фабрика сцены: получает { width, height } в CSS-пикселях,
  *                  возвращает собранную сцену
+ * @param options watchDpr — пересобрать холст и при смене плотности экрана
  */
-export function useSceneResize(canvasRef, create) {
+export function useSceneResize(canvasRef, create, { watchDpr = false } = {}) {
     let builtWidth = 0
     let builtHeight = 0
+    let builtRatio = 0
     let observer
+    let resolution
     let resizeTimer
 
     function buildScene() {
@@ -24,12 +29,31 @@ export function useSceneResize(canvasRef, create) {
 
         const width = card.clientWidth
         const height = card.clientHeight
-        if (!width || !height || (width === builtWidth && height === builtHeight)) return
+        const ratio = watchDpr ? pixelRatio() : 0
+        if (!width || !height) return
+        if (width === builtWidth && height === builtHeight && ratio === builtRatio) return
 
         builtWidth = width
         builtHeight = height
+        builtRatio = ratio
 
         create({ width, height })
+    }
+
+    function scheduleBuild() {
+        clearTimeout(resizeTimer)
+        resizeTimer = setTimeout(buildScene, 200)
+    }
+
+    function watchResolution() {
+        resolution?.removeEventListener('change', onResolutionChange)
+        resolution = window.matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`)
+        resolution.addEventListener('change', onResolutionChange)
+    }
+
+    function onResolutionChange() {
+        watchResolution()
+        scheduleBuild()
     }
 
     onMounted(async () => {
@@ -39,15 +63,18 @@ export function useSceneResize(canvasRef, create) {
         const card = canvasRef.value?.closest('.card')
         if (!card) return
 
-        observer = new ResizeObserver(() => {
-            clearTimeout(resizeTimer)
-            resizeTimer = setTimeout(buildScene, 200)
-        })
+        observer = new ResizeObserver(scheduleBuild)
         observer.observe(card)
+        if (watchDpr) {
+            watchResolution()
+            window.addEventListener('resize', scheduleBuild)
+        }
     })
 
     onBeforeUnmount(() => {
         clearTimeout(resizeTimer)
         observer?.disconnect()
+        resolution?.removeEventListener('change', onResolutionChange)
+        if (watchDpr) window.removeEventListener('resize', scheduleBuild)
     })
 }

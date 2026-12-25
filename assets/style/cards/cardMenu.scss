@@ -85,13 +85,18 @@
     }
 
     &__background {
-        &-img {
+        inset: 0;
+        border-radius: inherit;
+        pointer-events: none;
+        background: linear-gradient(color-black() 50%, color-white() 50%);
 
-
-            width: calc(100% + 2px);
-            height: calc(100% + 2px);
-
-            object-fit: cover;
+        &-canvas {
+            position: absolute;
+            inset: 0;
+            display: block;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
         }
     }
 }

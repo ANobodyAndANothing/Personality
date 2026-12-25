@@ -29,7 +29,7 @@
         </div>
 
         <div class="card__background card-menu__background" aria-hidden="true">
-            <img class="card-menu__background-img" src="@/assets/img/cardMenuBG.svg" alt="cardMenuBG" />
+            <canvas ref="canvas" class="card-menu__background-canvas" aria-hidden="true"></canvas>
         </div>
 
         <modules-controller
@@ -41,6 +41,24 @@
 
 <script setup>
 import { CONTACTS } from '~/data/projects'
+import { createTreeCardScene } from '~/utils/treeCard'
 
-const { positionOf } = useCards()
+const { positionOf, isOnScreen } = useCards()
+const canvas = useTemplateRef('canvas')
+const scene = shallowRef(null)
+const prefersReducedMotion = usePrefersReducedMotion()
+const isNarrow = useMediaQuery('(max-width: 560px)')
+
+useAnimationFrame(
+    step => scene.value?.draw(step),
+    () => Boolean(scene.value) && isOnScreen('cardMenu') && !prefersReducedMotion.value,
+    { fps: () => (isNarrow.value ? 30 : 0) },
+)
+
+useSceneResize(canvas, size => {
+    scene.value = createTreeCardScene(canvas.value, size)
+    scene.value?.draw(0, prefersReducedMotion.value)
+}, { watchDpr: true })
+
+watch(prefersReducedMotion, still => scene.value?.draw(0, still))
 </script>
