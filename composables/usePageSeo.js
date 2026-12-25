@@ -99,8 +99,8 @@ export function usePageSeo(meta) {
         ogUrl: canonical,
         ogImage: meta.ogImage ? `${SITE_URL}${meta.ogImage}` : SITE_IMAGE,
         ogImageAlt: meta.title,
-        ogImageWidth: 1920,
-        ogImageHeight: 1080,
+        ogImageWidth: 1200,
+        ogImageHeight: 630,
 
         twitterCard: 'summary_large_image',
         twitterTitle: meta.title,

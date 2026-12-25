@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-Генератор OG-картинки главной: живая сцена травы и солнца из utils/grassScene.js
-пересобирается в статичный кадр 1200x630 и лежит в public/images/og-main.jpg.
+Генератор OG-картинки главной: статичный кадр 1200x630 лежит в
+public/images/og-anaan.png; сюда же возвращается старая сборка из сцены травы.
 
 Запуск из окружения playwright:
 ~/.local/share/pwenv/bin/python scripts/og/make-og.py
@@ -71,7 +71,7 @@ def main(page='og.html', out=None):
 
     server.shutdown()
 
-    out = Path(out) if out else ROOT / 'public/images/og-main.jpg'
+    out = Path(out) if out else ROOT / 'public/images/og-anaan.png'
     subprocess.run(
         ['convert', '/tmp/og-raw.png', '-resize', '1200x630', '-quality', '90', str(out)],
         check=True,

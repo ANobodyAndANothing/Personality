@@ -8,7 +8,7 @@
 
 export const SITE_URL = 'https://anobodyandanothing.com'
 export const SITE_NAME = 'ANobodyAndANothing'
-export const SITE_IMAGE = `${SITE_URL}/images/wallpapperLink.jpg`
+export const SITE_IMAGE = `${SITE_URL}/images/og-anaan.png`
 
 const MARKET_META = {
     title: 'ANobodyAndANothing.Market',
@@ -33,8 +33,8 @@ export const PAGE_META = {
         title: 'Middle frontend разработчик ANobodyAndANothing',
         description: 'Визитная карточка middle frontend разработчика ANobodyAndANothing',
         keywords: 'визитка, визитная карточка, сайт визитка, frontend, middle, разработчик, ANobodyAndANothing, заказать сайт, вёрстка',
-        // своя обложка: живая сцена травы и солнца вместо общего обоев
-        ogImage: '/images/og-main.jpg',
+        // своя обложка: статичный кадр с логотипом вместо общего обоев
+        ogImage: '/images/og-anaan.png',
     },
     projects: PROJECTS_META,
     vox: VOX_META,
