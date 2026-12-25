@@ -94,6 +94,9 @@ const BLADE_COUNT_MAX = 130
  * клинья всегда перекрываются и чёрных щелей между ними не остаётся.
  */
 const BLADE_JITTER = 0.15
+// Поле шире холста на 40px и отцентровано: края уходят за кадр, и ни
+// слева, ни справа основание не обрывается открытым срезом
+const BLADE_SIDE_MARGIN = 20
 const GRASS_CENTER_RATIO = 0.42
 const GRASS_EDGE_RATIO = 0.68
 const BLADE_HEIGHT_SPREAD = 0.11
@@ -176,7 +179,6 @@ export function createGrassScene(canvas, size, options = {}) {
     const bladeCount = Math.round(
         BLADE_COUNT_MIN + (BLADE_COUNT_MAX - BLADE_COUNT_MIN) * ramp + 1 + Math.random() * 2,
     )
-    const bladeStep = size.width / bladeCount
     const halfWidth = size.width / 2
 
     /**
@@ -191,19 +193,36 @@ export function createGrassScene(canvas, size, options = {}) {
         return size.height * (GRASS_CENTER_RATIO + (edgeRatio - GRASS_CENTER_RATIO) * rise)
     }
 
-    const blades = Array.from({ length: bladeCount }, (_, index) => {
-        // Ровный шаг плюс маленький джиттер: основание не разваливается на
-        // щели, но поле не выглядит расчёской
-        const x = index * bladeStep + (Math.random() - .5) * bladeStep * BLADE_JITTER
+    /**
+     * Поле одного слоя: шаг по всей растянутой ширине, первый травинок
+     * живёт за левым краем кадра, поле отцентровано с запасом по краям
+     */
+    const makeBlades = count => {
+        const step = (size.width + BLADE_SIDE_MARGIN * 2) / count
 
-        return {
-            x,
-            height: heightAt(x) * (1 - BLADE_HEIGHT_SPREAD * Math.random()),
-            phase: Math.random() * Math.PI * 2,
-            width: .75 + Math.random() * .5,
-            delay: Math.random() * GROW_DELAY_MAX,
-        }
-    })
+        return Array.from({ length: count }, (_, index) => {
+            // Ровный шаг плюс маленький джиттер: основание не разваливается
+            // на щели, но поле не выглядит расчёской
+            const x = -BLADE_SIDE_MARGIN + index * step + (Math.random() - .5) * step * BLADE_JITTER
+
+            return {
+                x,
+                height: heightAt(x) * (1 - BLADE_HEIGHT_SPREAD * Math.random()),
+                phase: Math.random() * Math.PI * 2,
+                width: .75 + Math.random() * .5,
+                delay: Math.random() * GROW_DELAY_MAX,
+            }
+        })
+    }
+
+    // Слои сзади наперёд: каждый следующий вдвое реже, тон темнее самого
+    // цвета (без прозрачности) и на 15px выше соседа. Передний — сплошной
+    // полог на 15px ниже: в просветах видны задники, глубина читается
+    const grassLayers = [
+        { blades: makeBlades(Math.round(bladeCount / 4)), color: 'rgb(85, 85, 85)', lift: 15 },
+        { blades: makeBlades(Math.round(bladeCount / 2)), color: 'rgb(150, 150, 150)', lift: 0 },
+        { blades: makeBlades(bladeCount), color: COLOR, lift: -15 },
+    ]
 
     // Прорастание проигрывается один раз за сборку сцены и только если
     // компонент его попросил: при пересборке на resize трава не должна
@@ -247,15 +266,16 @@ export function createGrassScene(canvas, size, options = {}) {
      * свечения одна на всё поле, а не на каждую травинку — размытие тени
      * стоит дороже всего остального кадра вместе взятого.
      */
-    function traceBlade(blade, step) {
+    function traceBlade(blade, step, lift = 0) {
         blade.phase += BLADE_SWAY_SPEED * step
 
         const { x, height, phase, width, delay } = blade
         const s = bladeScale * width
 
         // Побег, ещё не доросший: высота по масштабу прорастания, и наклон
-        // не разбрасывает его в сторону, пока он не встать
-        let h = height
+        // не разбрасывает его в сторону, пока он не встать. Подъём слоя —
+        // ступень глубины: задние ряды выше переднего
+        let h = height + lift
         let lean = Math.sin(phase) * BLADE_SWAY_MAX
         if (growing) {
             const t = Math.min(1, Math.max(0, (growTime - delay) / GROW_DURATION_MS))
@@ -293,11 +313,16 @@ export function createGrassScene(canvas, size, options = {}) {
             context.fillStyle = COLOR_BACKGROUND
             context.fillRect(0, 0, size.width, size.height)
 
-            context.fillStyle = COLOR
-            context.beginPath()
-            for (const blade of blades) traceBlade(blade, step)
-            context.shadowBlur = BLADE_GLOW
-            context.fill()
+            // Слой за слоем, сзади наперёд: свечение своё у каждого слоя —
+            // тень поля не должна липнуть к задникам
+            for (const layer of grassLayers) {
+                context.fillStyle = layer.color
+                context.shadowColor = layer.color
+                context.beginPath()
+                for (const blade of layer.blades) traceBlade(blade, step, layer.lift)
+                context.shadowBlur = BLADE_GLOW
+                context.fill()
+            }
 
             // Следующим рисунком уже солнце: тень от поля травы ему не нужна
             context.shadowBlur = 0

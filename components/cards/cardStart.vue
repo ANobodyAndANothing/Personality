@@ -8,12 +8,30 @@
             -->
             <h1 class="text-shadow">
                 <span class="visually-hidden">{{ NICKNAME }}</span>
-                <span class="card-start__letters" aria-hidden="true"><span
-                    v-for="(letter, index) in LETTERS"
-                    :key="index"
-                    :class="{ 'is-capital': letter.isCapital, 'is-word-start': letter.wordStart }"
-                    :style="{ '--delay': `${letter.delay}ms` }"
-                >{{ letter.char }}</span></span>
+                <span ref="letters" class="card-start__letters" aria-hidden="true">
+                    <template v-for="(letter, index) in LETTERS" :key="index">
+                        <!-- Заглавные берутся из логотипа как есть: сшитые группы
+                             остаются SVG и не заменяются текстом шрифта -->
+                        <svg
+                            v-if="letter.anchor"
+                            class="card-start__mark"
+                            :class="[`card-start__mark--${letter.group}`, { 'is-word-start': letter.wordStart }]"
+                            :style="{
+                                '--delay': `${letter.delay}ms`,
+                                '--mark-duration': `${capitalsEnd - letter.delay}ms`,
+                                '--gather-delay': `${expandStart}ms`,
+                                '--gather-duration': `${expandEnd - expandStart}ms`,
+                            }"
+                            :viewBox="letter.anchor.viewBox"
+                        >
+                            <path v-for="(d, part) in letter.anchor.paths" :key="part" :d="d" />
+                        </svg>
+                        <span
+                            v-else-if="letter.char"
+                            :style="{ '--delay': `${letter.delay}ms` }"
+                        >{{ letter.char }}</span>
+                    </template>
+                </span>
             </h1>
 
             <h2 class="card-start__slogan" :style="{ '--delay': `${sloganDelay}ms` }">
@@ -53,6 +71,36 @@ const prefersReducedMotion = usePrefersReducedMotion()
 const NICKNAME = 'ANobodyAndANothing'
 const SLOGAN = 'Являясь кем-то, можно забыть, как просто стать никем'
 
+/**
+ * Сшитые группы логотипа ANAAN: левый «AN», средний «A», правый «AN» —
+ * из них заглавные ника и собираются, поэтому «AN» остаётся сшитым
+ * контуром, а не заменяется обычным текстом шрифта. viewBox обрезан
+ * по группе, низ рамки — по базовой линии.
+ */
+const MARK_GROUPS = [
+    {
+        viewBox: '0 0 185 152',
+        paths: [
+            'M0 152 67 18Q73 6 86 0L111 108 151 28Q161 8 185 0L118 134Q112 146 99 152L74 44 34 124Q24 144 0 152Z',
+            'M46 118Q47 103 62 103L77 103Q76 118 61 118Z',
+        ],
+    },
+    {
+        viewBox: '130 90 140 128',
+        paths: [
+            'M130 218 185 108Q191 96 200 90Q209 96 215 108L270 218Q246 210 236 190L200 122 164 190Q154 210 130 218Z',
+            'M182 180Q183 165 200 165Q217 165 218 180Z',
+        ],
+    },
+    {
+        viewBox: '215 0 185 152',
+        paths: [
+            'M400 152 333 18Q327 6 314 0L289 108 249 28Q239 8 215 0L282 134Q288 146 301 152L326 44 366 124Q376 144 400 152Z',
+            'M354 118Q353 103 338 103L323 103Q324 118 339 118Z',
+        ],
+    },
+]
+
 /*
  * Сцена идёт фазами, и каждая следующая стартует, когда предыдущая догорела:
  *
@@ -62,7 +110,8 @@ const SLOGAN = 'Являясь кем-то, можно забыть, как пр
  * руками: от смены ника или любой длительности разъехалась бы вся цепочка.
  * Длительности уезжают в CSS переменными — чтобы правиться тоже только тут.
  */
-const SCENE_LEAD_MS = 200       // фора сцене: трава и солнце появляются первыми
+const SCENE_LEAD_MS = 1200      // фора сцене: трава и солнце появляются первыми,
+// и ещё секунда тишины перед тем, как начнётся сборка ника
 const PHASE_GAP_MS = 100        // пауза между фазами, чтобы они не слипались
 const CAPITAL_STEP_MS = 90      // заглавные проявляются одна за другой
 const CAPITAL_DURATION_MS = 420
@@ -77,9 +126,28 @@ const SLOGAN_DURATION_MS = 760
  */
 const CHARS = Array.from(NICKNAME, char => ({ char, isCapital: char !== char.toLowerCase() }))
 
-const capitalCount = CHARS.filter(({ isCapital }) => isCapital).length
-const capitalsEnd = SCENE_LEAD_MS + (capitalCount - 1) * CAPITAL_STEP_MS + CAPITAL_DURATION_MS
-const expandStart = capitalsEnd + PHASE_GAP_MS
+/**
+ * Идущие подряд заглавные образуют одну сшитую группу логотипа: «AN», «A», «AN».
+ * Фаза заглавных считается по группам, а не по буквам.
+ */
+const CAPITAL_GROUPS = (() => {
+    const groups = []
+
+    for (let index = 0; index < CHARS.length; index++) {
+        if (!CHARS[index].isCapital) continue
+
+        const last = groups[groups.length - 1]
+        if (last && last.end === index - 1) last.end = index
+        else groups.push({ start: index, end: index })
+    }
+
+    return groups
+})()
+
+const EXPAND_LEAD_MS = 1000     // пауза после «ANAAN» до раздвигания строки
+
+const capitalsEnd = SCENE_LEAD_MS + (CAPITAL_GROUPS.length - 1) * CAPITAL_STEP_MS + CAPITAL_DURATION_MS
+const expandStart = capitalsEnd + PHASE_GAP_MS + EXPAND_LEAD_MS
 
 /** Группы строчных между заглавными: для «ANobodyAndANothing» это obody, nd, othing */
 const RUNS = (() => {
@@ -132,17 +200,24 @@ const expandDelays = (() => {
  * целиком лежит в CSS: без JS ник всё равно соберётся.
  */
 const LETTERS = (() => {
-    let capitals = 0   // сколько заглавных уже проявилось к этому моменту
-
-    return CHARS.map(({ char, isCapital }, index) => ({
-        char,
-        isCapital,
+    return CHARS.map(({ char, isCapital }, index) => {
         // заглавная в начале слова — граница между словами: по ней отступ
-        wordStart: isCapital && (index === 0 || NICKNAME[index - 1] === NICKNAME[index - 1].toLowerCase()),
-        delay: isCapital
-            ? SCENE_LEAD_MS + capitals++ * CAPITAL_STEP_MS
-            : expandDelays.get(index),
-    }))
+        const wordStart = index === 0 || NICKNAME[index - 1] === NICKNAME[index - 1].toLowerCase()
+
+        if (!isCapital) return { char, delay: expandDelays.get(index) }
+
+        // Идущие подряд заглавные рисуются одной SVG-группой логотипа:
+        // якорь несёт первая буква группы, остальные прячутся
+        const groupIndex = CAPITAL_GROUPS.findIndex(({ start, end }) => index >= start && index <= end)
+
+        return {
+            char: CAPITAL_GROUPS[groupIndex].start === index ? null : '',
+            anchor: CAPITAL_GROUPS[groupIndex].start === index ? MARK_GROUPS[groupIndex] : null,
+            group: groupIndex + 1,
+            wordStart,
+            delay: SCENE_LEAD_MS + groupIndex * CAPITAL_STEP_MS,
+        }
+    })
 })()
 
 const expandEnd = Math.max(...LETTERS.map(letter => letter.delay)) + LETTER_DURATION_MS
@@ -159,6 +234,30 @@ const sloganDelay = computed(() => (prefersReducedMotion.value ? 0 : expandEnd +
 const revealDelay = computed(() =>
     prefersReducedMotion.value ? 0 : sloganDelay.value + SLOGAN_DURATION_MS + PHASE_GAP_MS,
 )
+
+/**
+ * На фазе «ANAAN» связки стоят вплотную, как в логотипе, и только потом
+ * расходятся по своим местам в слове. Смещение до компакта меряется по DOM
+ * и уезжает в CSS-переменную — анимация markIn живёт в стилях.
+ */
+const letters = useTemplateRef('letters')
+
+onMounted(() => {
+    const box = letters.value?.getBoundingClientRect()
+    if (!box) return
+
+    const marks = [...letters.value.querySelectorAll('.card-start__mark')]
+    const boxes = marks.map(mark => mark.getBoundingClientRect())
+    const total = boxes.reduce((sum, rect) => sum + rect.width, 0)
+
+    let cursor = box.left + box.width / 2 - total / 2
+
+    marks.forEach((mark, index) => {
+        const rect = boxes[index]
+        mark.style.setProperty('--compact-x', `${Math.round(cursor + rect.width / 2 - (rect.left + rect.width / 2))}px`)
+        cursor += rect.width
+    })
+})
 
 // ── Поле травы на canvas ─────────────────────────────────────
 const canvas = useTemplateRef('canvas')

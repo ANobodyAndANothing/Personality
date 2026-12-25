@@ -9,6 +9,10 @@ $slogan-duration: 760ms;
 
 .card-start {
     z-index: 1;
+    // Кегль тайтла меряется в cqw: карточка шириной максимум 700px, и
+    // от её ширины, а не от ширины окна, зависит, влезет ли строка
+    // с разросшимся знаком логотипа
+    container-type: inline-size;
 
     &__content {
         display: flex;
@@ -18,10 +22,13 @@ $slogan-duration: 760ms;
 
         h1 {
             font-family: 'Open Sans', system-ui, sans-serif;
-            font-size: $font-size-hero;
+            font-size: min($font-size-hero, 6.3cqw);
             line-height: 100%;
             font-weight: 400;
             text-transform: uppercase;
+            // Ник — одна строка: перенос разнёс бы «G» под слоган, когда
+            // знак логотипа разросся
+            white-space: nowrap;
 
             margin-bottom: 4px;
 
@@ -93,10 +100,65 @@ $slogan-duration: 760ms;
             animation: letterExpand var(--letter-duration, $letter-duration) var(--delay, 0ms) linear backwards;
         }
 
-        // Ник читается одним слитным блоком; лёгкий отступ в начале каждого
-        // слова разводит их, не разрывая сборку
+        // Заглавные берутся из логотипа как есть: сшитые группы остаются
+        // SVG. Рост в em, чтобы знак масштабировался с тайтлом; свечение
+        // возвращает drop-shadow — capitalIn анимирует свой filter,
+        // и после группы свечение возвращается
+        .card-start__mark {
+            display: inline-block;
+            // Знаки подтянуты к соседям: боковые поля шрифта вокруг
+            // сшитых связок читаются как зевки
+            margin-inline: -.09em;
+            // Низ SVG-знака садится на базовую линию текста: с bottom он
+            // лип к низу строки, и во время раскрытия букв строка «ездила»,
+            // а текст висел выше знака
+            vertical-align: baseline;
+            height: 1.48em;
+            fill: currentColor;
+            // Тёмная обводка: без неё белый знак сливается с луной за спиной
+            stroke: color-black();
+            stroke-width: 6;
+            stroke-linejoin: round;
+            paint-order: stroke fill;
+            filter: drop-shadow(0 0 5px rgba(235, 235, 235, .6));
+            // Две анимации на разные свойства: markIn проявляет знак из
+            // компакта логотипа, markGather везёт его в своё место только
+            // когда начинают раскрываться строчные — до того пауза стоит
+            // в компакте, и «ANAAN» читается одним логотипом
+            animation:
+                markIn var(--mark-duration, $capital-duration) var(--delay, 0ms) linear backwards,
+                markGather var(--gather-duration, 1s) var(--gather-delay, 0s) linear backwards;
+        }
+
+        // Расхождение из компакта логотипа в своё место в слове
+        @keyframes markGather {
+            from {
+                translate: var(--compact-x, 0) 0;
+            }
+            to {
+                translate: 0 0;
+            }
+        }
+
+        // Границы слов: без отступа «obodyAnd» сливается в одно слово
         .is-word-start {
-            margin-left: .2em;
+            margin-left: .26em;
+        }
+
+        // Проявление знака: без translate — расхождение живёт в markGather
+        @keyframes markIn {
+            from {
+                opacity: 0;
+                translate: 0 .14em;
+                scale: .7;
+                filter: blur(8px);
+            }
+            to {
+                opacity: 1;
+                translate: 0 0;
+                scale: 1;
+                filter: blur(0);
+            }
         }
 
         .is-capital {
