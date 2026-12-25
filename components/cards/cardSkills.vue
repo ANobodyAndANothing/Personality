@@ -124,10 +124,10 @@ function onPointerCancel() {
     gesture = null
 }
 
-function onPointerLeave() {
+function onPointerLeave(event) {
     gesture = null
     // Курсор ушёл с холста — сцена возвращается в центральное положение
-    if (hasFinePointer.value) scene.value?.setPointer(-9999, -9999)
+    if (event.pointerType === 'mouse') scene.value?.setPointer(-9999, -9999)
 }
 
 // ── Сцена ────────────────────────────────────────────────────

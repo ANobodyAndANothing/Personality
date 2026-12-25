@@ -1,6 +1,7 @@
 import { fitCanvas, createSprite } from '~/composables/useCanvas'
 import { SKILL_SLIDES, SKILL_SLIDES_COUNT } from '~/data/skills'
 import { ROCK_SEAWEEDS, ROCK_SEAWEEDS_INSIDE } from '~/data/seaScene'
+import { createSeaWaves } from './seaWaves'
 
 /**
  * Подводная сцена карточки «Навыки»: волны, блики, рыбы, скала
@@ -11,8 +12,8 @@ import { ROCK_SEAWEEDS, ROCK_SEAWEEDS_INSIDE } from '~/data/seaScene'
  * события ввода и раз в кадр попросить нарисоваться.
  *
  * Всё, что не меняет форму, отрисовано заранее в холсты в памяти: солнце
- * с его свечением, силуэты четырёх слоёв волн, контур скалы и рыбы каждого
- * размера. В кадре от них остаётся по одному drawImage, поэтому размытие
+ * с его свечением, полосы с волнами, контур скалы и рыбы каждого
+ * размера. В кадре используются готовые полосы и спрайты, поэтому размытие
  * тени и длинные цепочки кривых не попадают на горячий путь — именно они
  * и съедали кадр на слабом железе.
  */
@@ -32,14 +33,8 @@ const SCROLL_SPEED = 8
 
 /** Чем больше число, тем слабее сцена реагирует на курсор */
 const PARALLAX_DAMPING = 15
-
-// Волны
-const WAVE_LENGTH = 150
-const WAVE_MAX_HEIGHT = 4
-const WAVE_LAYER_OFFSET = 10
-const WAVE_GLOW = 10
-/** Стартовый сдвиг каждого слоя: слои не должны совпадать фазами */
-const WAVE_LAYER_START = [0, 51, 154, 0]
+/** Коэффициент затухания за кадр при 60 Гц */
+const PARALLAX_RESPONSE = .24
 
 // Блики на поверхности воды
 const BLICK_LIMIT = 20
@@ -86,8 +81,6 @@ const randomInteger = (min, max) => Math.floor(min + Math.random() * (max + 1 - 
  *   ...либо null, если холст не дал контекст.
  */
 export function createSeaScene(canvas, size, options = {}) {
-    // Холст лежит на чёрной подложке карточки, так что альфа-канал ему не нужен:
-    // без него браузер не смешивает каждый кадр со страницей
     // Небо оставляем прозрачным: цитата лежит под холстом и должна быть
     // видна сквозь него, а воду заливает полосо́к под волнами
     const fitted = fitCanvas(canvas, size)
@@ -117,14 +110,14 @@ export function createSeaScene(canvas, size, options = {}) {
     context.font = `${blockFontSize}px ${FONT_FAMILY}`
     context.textAlign = 'center'
 
-    const waveTopOffset = height / 2
-
     // ── Состояние ────────────────────────────────────────────
     // Далеко за пределами холста: пока мышь не двигалась, подсветка не ловится
     let pointerX = -9999
     let pointerY = -9999
     let parallaxX = 0
     let parallaxY = 0
+    let parallaxVelocityX = 0
+    let parallaxVelocityY = 0
 
     let activeSlide = 0
     let previousSlide = 0
@@ -136,7 +129,6 @@ export function createSeaScene(canvas, size, options = {}) {
     let hintPhase = 'grow'
     let hintValue = 1
 
-    const waveDrift = [...WAVE_LAYER_START]
     const blicks = new Map()
     const fishes = new Map()
     /** Яркость подсветки блока: это состояние наведения, а не часть данных о навыке */
@@ -207,50 +199,6 @@ export function createSeaScene(canvas, size, options = {}) {
         sprite.context.fill()
 
         return { sprite, offset: center }
-    }
-
-    /**
-     * Полоса с волнистым краем на всю ширину холста плюс запас по периоду.
-     * Слой смещается только по горизонтали, поэтому в кадре достаточно
-     * сдвинуть эту полосу и залить прямоугольником воду под ней.
-     */
-    function buildWave(layer) {
-        const amplitude = WAVE_MAX_HEIGHT + 6 * layer
-        const period = WAVE_LENGTH * 2
-        const stripWidth = width + period * 2
-        const baseline = WAVE_GLOW + amplitude
-        const stripHeight = baseline + amplitude + WAVE_GLOW + 2
-
-        const sprite = createSprite(stripWidth, stripHeight, ratio)
-        const { context: sc } = sprite
-
-        sc.fillStyle = COLOR_DARK
-        sc.strokeStyle = COLOR_LIGHT
-        sc.lineWidth = 1
-        sc.shadowColor = COLOR_LIGHT
-        sc.shadowBlur = WAVE_GLOW
-
-        sc.beginPath()
-        sc.moveTo(0, baseline)
-
-        for (let x = 0; x < stripWidth; x += WAVE_LENGTH) {
-            // Гребни и впадины чередуются, дальние слои волнуются сильнее
-            const crest = (x / WAVE_LENGTH) % 2 ? amplitude : -amplitude
-
-            sc.bezierCurveTo(
-                x, baseline,
-                x + WAVE_LENGTH / 2, baseline + crest,
-                x + WAVE_LENGTH, baseline,
-            )
-        }
-
-        sc.lineTo(stripWidth, stripHeight)
-        sc.lineTo(0, stripHeight)
-        sc.closePath()
-        sc.stroke()
-        sc.fill()
-
-        return { sprite, baseline, period, height: stripHeight }
     }
 
     function buildRock() {
@@ -406,7 +354,7 @@ export function createSeaScene(canvas, size, options = {}) {
     }
 
     const sun = buildSun()
-    const waves = [1, 2, 3, 4].map(buildWave)
+    const drawWaves = createSeaWaves(context, size, ratio, COLOR_DARK)
     const rock = buildRock()
 
     // ── Рыбы ─────────────────────────────────────────────────
@@ -510,31 +458,6 @@ export function createSeaScene(canvas, size, options = {}) {
             x - sun.offset, y - sun.offset,
             sun.sprite.width, sun.sprite.height,
         )
-    }
-
-    function drawWaves(step) {
-        for (let index = 0; index < waves.length; index++) {
-            const layer = index + 1
-            const wave = waves[index]
-
-            // Смещение заворачивается по периоду рисунка, поэтому подмены не видно
-            waveDrift[index] = (waveDrift[index] + (.15 + .1 * layer) * step) % wave.period
-
-            const layerParallaxX = -parallaxX * (layer / 3)
-            const layerParallaxY = -parallaxY * (layer / 3)
-            const lineY = waveTopOffset + WAVE_LAYER_OFFSET * layer + layerParallaxY + scrollOffsetY
-
-            const stripY = lineY - wave.baseline
-            context.drawImage(
-                wave.sprite.canvas,
-                -wave.period + waveDrift[index] + layerParallaxX, stripY,
-                wave.sprite.width, wave.sprite.height,
-            )
-
-            // Толща воды под полосой: заливка дешевле, чем замыкать контур кривыми
-            const bodyY = stripY + wave.height
-            if (bodyY < height) context.fillRect(0, bodyY, width, height - bodyY + 10)
-        }
     }
 
     /** Подсказка о прокрутке: колесо мыши либо свайп пальцем */
@@ -713,20 +636,46 @@ export function createSeaScene(canvas, size, options = {}) {
         previousSlide = activeSlide
     }
 
+    function advanceParallax(step) {
+        const pointerInside = pointerX >= 0 && pointerX < width && pointerY >= 0 && pointerY < height
+        const targetX = pointerInside ? (pointerX - width / 2) / PARALLAX_DAMPING : 0
+        const targetY = pointerInside ? (pointerY - height / 2) / PARALLAX_DAMPING : 0
+        const distanceX = parallaxX - targetX
+        const distanceY = parallaxY - targetY
+        const elapsed = PARALLAX_RESPONSE * step
+        const decay = Math.exp(-elapsed)
+
+        // Критическое затухание сохраняет скорость при смене цели. Сцена
+        // мягко трогается с места и тормозит по мере приближения к цели.
+        const motionX = parallaxVelocityX + PARALLAX_RESPONSE * distanceX
+        const motionY = parallaxVelocityY + PARALLAX_RESPONSE * distanceY
+        parallaxX = targetX + (distanceX + motionX * step) * decay
+        parallaxY = targetY + (distanceY + motionY * step) * decay
+        parallaxVelocityX = (parallaxVelocityX - motionX * elapsed) * decay
+        parallaxVelocityY = (parallaxVelocityY - motionY * elapsed) * decay
+
+        const remaining = Math.max(Math.abs(parallaxX - targetX), Math.abs(parallaxY - targetY))
+        const speed = Math.max(Math.abs(parallaxVelocityX), Math.abs(parallaxVelocityY))
+        if (remaining < .05 && speed < .05) {
+            parallaxX = targetX
+            parallaxY = targetY
+            parallaxVelocityX = 0
+            parallaxVelocityY = 0
+        }
+    }
+
     return {
         draw(step = 1) {
             // Прозрачное небо: под холстом живёт цитата, вода доливается ниже
             // волн отдельной заливкой
             context.clearRect(0, 0, width, height)
 
-            parallaxX = pointerX < 0 ? 0 : (pointerX - width / 2) / PARALLAX_DAMPING
-            parallaxY = pointerX < 0 ? 0 : (pointerY - height / 2) / PARALLAX_DAMPING
-
+            advanceParallax(step)
             advanceScroll(step)
 
             if (isVisible(0)) {
                 drawSun()
-                drawWaves(step)
+                drawWaves(step, parallaxX, parallaxY, scrollOffsetY)
                 drawBlicks(0, step)
                 drawHint(step)
             }
